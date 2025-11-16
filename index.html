@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>戳戳爆爆</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        body {
+            font-family: 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #6e8efb, #a777e3);
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+            overflow: hidden;
+        }
+        
+        .container {
+            max-width: 500px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .hand-pointer {
+            font-size: 40px;
+            margin-bottom: 10px;
+            animation: point 2s infinite;
+            transform-origin: bottom center;
+        }
+        
+        .instruction {
+            font-size: 20px;
+            margin-bottom: 30px;
+            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.3);
+        }
+        
+        .character-container {
+            width: 280px;
+            height: 280px;
+            cursor: pointer;
+            position: relative;
+            margin-bottom: 30px;
+            border-radius: 10px;
+            outline: none;
+        }
+        
+        .character {
+            width: 100%;
+            height: 100%;
+            transition: transform 0.3s ease;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            border-radius: 10px;
+        }
+        
+        .character:hover {
+            transform: scale(1.05);
+        }
+        
+        .character:active {
+            transform: scale(0.95);
+        }
+        
+        .bubble {
+            position: absolute;
+            background-color: white;
+            color: #333;
+            padding: 10px 15px;
+            border-radius: 20px;
+            max-width: 200px;
+            top: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            font-size: 14px;
+        }
+        
+        .bubble::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 10px solid transparent;
+            border-top-color: white;
+        }
+        
+        .show {
+            opacity: 1;
+        }
+        
+        @keyframes point {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(10deg); }
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .bounce {
+            animation: bounce 0.5s ease;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .pulse {
+            animation: pulse 1.5s infinite;
+        }
+        
+        .audio-indicator {
+            margin-top: 10px;
+            font-size: 18px;
+            background-color: rgba(255, 255, 255, 0.3);
+            padding: 12px 20px;
+            border-radius: 25px;
+            min-height: 20px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .show-audio {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="hand-pointer">👉</div>
+        <div class="instruction">戳戳这个爆爆</div>
+        
+        <div class="character-container" id="characterContainer" tabindex="-1">
+            <div class="bubble" id="bubble">戳我试试！</div>
+            <div class="character" id="character"></div>
+        </div>
+        
+        <div class="audio-indicator" id="audioIndicator"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const characterContainer = document.getElementById('characterContainer');
+            const character = document.getElementById('character');
+            const bubble = document.getElementById('bubble');
+            const audioIndicator = document.getElementById('audioIndicator');
+            
+            // 设置卡通形象
+            const img = new Image();
+            img.onload = function() {
+                character.style.backgroundImage = "url('QQ爆皇冠.png')";
+            };
+            img.onerror = function() {
+                character.style.backgroundColor = "#ffcc80";
+                character.style.display = "flex";
+                character.style.alignItems = "center";
+                character.style.justifyContent = "center";
+                character.innerHTML = "<div>图片加载失败</div>";
+            };
+            img.src = 'QQ爆皇冠.png';
+            
+            // 语音数据 - 所有文件都在根目录
+            const audioData = [
+                { 
+                    text: "本宫要出门，你们快来给我抬个轿", 
+                    url: "本宫要出门，你们快来给我抬个轿.mp3",
+                    duration: 3000
+                },
+                { 
+                    text: "咯哒！", 
+                    url: "咯哒！.mp3",
+                    duration: 1000
+                },
+                { 
+                    text: "咯哒——咯哒！", 
+                    url: "咯哒——咯哒！.mp3",
+                    duration: 1500
+                },
+                { 
+                    text: "咯咯哒！", 
+                    url: "咯咯哒.mp3",
+                    duration: 1000
+                },
+                { 
+                    text: "咯咯哒咯咯哒！", 
+                    url: "咯咯哒咯咯哒！.mp3",
+                    duration: 1500
+                },
+                { 
+                    text: "略略略略略~", 
+                    url: "略略略略略~.mp3",
+                    duration: 2000
+                },
+                { 
+                    text: "你真的傻呗，而我装傻", 
+                    url: "你真的傻呗，而我装傻.mp3",
+                    duration: 2500
+                },
+                { 
+                    text: "我说在座的各位都是乐色", 
+                    url: "我说在座的各位都是乐色.mp3",
+                    duration: 3000
+                },
+                { 
+                    text: "学不来我的松弛优雅", 
+                    url: "学不来我的松弛优雅.mp3",
+                    duration: 2500
+                },
+                { 
+                    text: "啧，草！", 
+                    url: "啧，草！.mp3",
+                    duration: 1000
+                },
+                { 
+                    text: "紫啧~紫啧~紫啧~~~", 
+                    url: "紫啧~紫啧~紫啧~~~.mp3",
+                    duration: 3000
+                },
+                { 
+                    text: "做不到啊臣妾", 
+                    url: "做不到啊臣妾.mp3",
+                    duration: 2000
+                }
+            ];
+            
+            // 显示提示气泡
+            setTimeout(() => {
+                bubble.classList.add('show');
+            }, 1000);
+            
+            setTimeout(() => {
+                bubble.classList.remove('show');
+            }, 4000);
+            
+            // 播放随机语音函数
+            function playRandomAudio() {
+                // 随机选择一条语音
+                const randomIndex = Math.floor(Math.random() * audioData.length);
+                const selectedAudio = audioData[randomIndex];
+                
+                // 更新显示的文字
+                audioIndicator.textContent = `"${selectedAudio.text}"`;
+                audioIndicator.classList.add('show-audio');
+                
+                // 播放音频
+                const audio = new Audio(selectedAudio.url);
+                
+                // 设置音频播放的事件监听
+                let audioEnded = false;
+                
+                audio.addEventListener('loadedmetadata', function() {
+                    console.log("音频时长:", audio.duration);
+                });
+                
+                audio.addEventListener('ended', function() {
+                    audioEnded = true;
+                    setTimeout(() => {
+                        audioIndicator.classList.remove('show-audio');
+                    }, 1000);
+                });
+                
+                audio.play().catch(error => {
+                    console.log('音频播放失败:', error);
+                    setTimeout(() => {
+                        audioIndicator.classList.remove('show-audio');
+                    }, selectedAudio.duration + 1000);
+                });
+                
+                // 添加弹跳动画
+                character.classList.add('bounce');
+                setTimeout(() => {
+                    character.classList.remove('bounce');
+                }, 500);
+            }
+            
+            // 为卡通形象添加点击事件
+            characterContainer.addEventListener('click', function(e) {
+                e.preventDefault();
+                playRandomAudio();
+            });
+            
+            // 阻止在容器内出现文本选择光标
+            characterContainer.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+            });
+            
+            // 添加周期性脉冲动画
+            setInterval(() => {
+                character.classList.add('pulse');
+                setTimeout(() => {
+                    character.classList.remove('pulse');
+                }, 1500);
+            }, 5000);
+        });
+    </script>
+</body>
+</html>
